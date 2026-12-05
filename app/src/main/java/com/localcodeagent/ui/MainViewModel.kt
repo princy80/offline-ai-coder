@@ -96,6 +96,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _state = MutableStateFlow(MainUiState())
     val state: StateFlow<MainUiState> = _state.asStateFlow()
 
+    private val prefs = app.getSharedPreferences("local_code_agent_prefs", Application.MODE_PRIVATE)
     private var generationJob: Job? = null
     private var idleUnloadJob: Job? = null
 
@@ -120,6 +121,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     createNewConversation("New Session")
                 } else {
                     selectConversation(_state.value.conversations.first().id)
+                }
+
+                // Auto-reload last used model if device has sufficient RAM
+                val savedModel = prefs.getString("last_model_path", null)
+                val isLowMem = _state.value.telemetry?.isLowMemory == true
+                if (!savedModel.isNullOrBlank() && File(savedModel).exists() && !isLowMem) {
+                    loadModel(savedModel)
                 }
             }.onFailure { err ->
                 _state.update { it.copy(statusBanner = "Init error: ${err.message}") }
@@ -306,6 +314,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             // Load model on demand if user has one selected/installed
             if (!engine.isModelLoaded) {
                 val targetModel = _state.value.loadedModelPath
+                    ?: prefs.getString("last_model_path", null)?.takeIf { File(it).exists() }
                     ?: _state.value.installedModels.firstOrNull()?.path
                 if (targetModel != null) {
                     _state.update { it.copy(isModelLoading = true, agentPhase = "Loading model…") }
@@ -550,6 +559,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             _state.update { it.copy(isModelLoading = true) }
             val res = modelManager.loadModelOnDemand(path, _state.value.modelConfig)
             res.onSuccess { adapted ->
+                prefs.edit().putString("last_model_path", path).apply()
                 _state.update {
                     it.copy(
                         isModelLoading = false,
@@ -572,6 +582,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun unloadModel() {
         viewModelScope.launch {
+            prefs.edit().remove("last_model_path").apply()
             modelManager.releaseModelMemory()
             _state.update { it.copy(loadedModelPath = null, statusBanner = "Model memory released") }
         }

@@ -1,0 +1,3 @@
+<resources>
+    <style name="Theme.LocalCodeAgent" parent="android:Theme.Material.NoActionBar" />
+</resources>

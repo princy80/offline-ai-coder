@@ -101,24 +101,28 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     init {
         viewModelScope.launch {
-            refreshTelemetry()
-            refreshModels()
-            refreshProjects()
-            refreshConversations()
+            runCatching {
+                refreshTelemetry()
+                refreshModels()
+                refreshProjects()
+                refreshConversations()
 
-            // Ensure at least one starter project & conversation exists for immediate usability
-            if (_state.value.projects.isEmpty()) {
-                val starter = fileManager.createStarterProject("hello_agent")
-                openProject(starter)
-            } else {
-                val latest = File(_state.value.projects.first().rootPath)
-                if (latest.exists()) openProject(latest)
-            }
+                // Ensure at least one starter project & conversation exists for immediate usability
+                if (_state.value.projects.isEmpty()) {
+                    val starter = fileManager.createStarterProject("hello_agent")
+                    openProject(starter)
+                } else {
+                    val latest = File(_state.value.projects.first().rootPath)
+                    if (latest.exists()) openProject(latest)
+                }
 
-            if (_state.value.conversations.isEmpty()) {
-                createNewConversation("New Session")
-            } else {
-                selectConversation(_state.value.conversations.first().id)
+                if (_state.value.conversations.isEmpty()) {
+                    createNewConversation("New Session")
+                } else {
+                    selectConversation(_state.value.conversations.first().id)
+                }
+            }.onFailure { err ->
+                _state.update { it.copy(statusBanner = "Init error: ${err.message}") }
             }
         }
     }

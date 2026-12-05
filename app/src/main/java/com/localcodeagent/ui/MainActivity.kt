@@ -25,11 +25,16 @@ class MainActivity : ComponentActivity() {
         if (crashFile.exists()) {
             val trace = crashFile.readText()
             crashFile.delete()
-            android.app.AlertDialog.Builder(this)
-                .setTitle("Crash Log")
-                .setMessage(trace.take(1800))
-                .setPositiveButton("OK", null)
-                .show()
+            val tv = android.widget.TextView(this).apply {
+                text = "Crash Log (screenshot & send to AI):\n\n$trace"
+                setTextColor(android.graphics.Color.WHITE)
+                setBackgroundColor(android.graphics.Color.BLACK)
+                setPadding(32, 64, 32, 32)
+                textSize = 12f
+            }
+            val sv = android.widget.ScrollView(this).apply { addView(tv) }
+            setContentView(sv)
+            return
         }
 
         setContent {

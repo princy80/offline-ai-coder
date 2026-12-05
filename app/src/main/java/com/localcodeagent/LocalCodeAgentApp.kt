@@ -22,12 +22,20 @@ class LocalCodeAgentApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        val prevHandler = Thread.getDefaultUncaughtExceptionHandler()
-        Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
+        Thread.setDefaultUncaughtExceptionHandler { _, throwable ->
+            val trace = throwable.stackTraceToString()
             runCatching {
-                File(filesDir, "last_crash.txt").writeText(throwable.stackTraceToString())
+                File(filesDir, "last_crash.txt").writeText(trace)
             }
-            prevHandler?.uncaughtException(thread, throwable)
+            runCatching {
+                val intent = android.content.Intent(this, com.localcodeagent.ui.CrashActivity::class.java).apply {
+                    addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK)
+                    putExtra("trace", trace)
+                }
+                startActivity(intent)
+            }
+            android.os.Process.killProcess(android.os.Process.myPid())
+            kotlin.system.exitProcess(10)
         }
     }
 

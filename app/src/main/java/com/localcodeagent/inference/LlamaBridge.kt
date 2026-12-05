@@ -56,9 +56,9 @@ class LlamaBridge : InferenceEngine {
                     nativeHandle = 0L
                     currentPath = null
                 }
-                if (!nativeLibLoaded) {
+                if (!ensureNativeLoaded()) {
                     return@withContext Result.failure(
-                        UnsatisfiedLinkError("libllama_jni.so not loaded on this device")
+                        UnsatisfiedLinkError("libllama_jni.so could not be loaded on this device")
                     )
                 }
                 val handle = nativeLoadModel(
@@ -162,12 +162,16 @@ class LlamaBridge : InferenceEngine {
         @Volatile
         private var nativeLibLoaded = false
 
-        init {
-            try {
+        @Synchronized
+        fun ensureNativeLoaded(): Boolean {
+            if (nativeLibLoaded) return true
+            return try {
                 System.loadLibrary("llama_jni")
                 nativeLibLoaded = true
-            } catch (_: UnsatisfiedLinkError) {
+                true
+            } catch (_: Throwable) {
                 nativeLibLoaded = false
+                false
             }
         }
     }

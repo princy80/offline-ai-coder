@@ -21,9 +21,15 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val crashFile = java.io.File(filesDir, "last_crash.txt")
+        val previousCrash = if (crashFile.exists()) {
+            crashFile.readText().also { crashFile.delete() }
+        } else null
+
         setContent {
             LocalCodeAgentTheme {
                 val state by viewModel.state.collectAsState()
+                var crashText by remember { mutableStateOf(previousCrash) }
 
                 val folderPicker = rememberLauncherForActivityResult(
                     contract = ActivityResultContracts.OpenDocumentTree()
@@ -125,6 +131,17 @@ class MainActivity : ComponentActivity() {
                             TextButton(onClick = { viewModel.resolveCommandApproval(false) }) {
                                 Text("Deny")
                             }
+                        }
+                    )
+                }
+
+                crashText?.let { trace ->
+                    AlertDialog(
+                        onDismissRequest = { crashText = null },
+                        title = { Text("Previous Crash Log") },
+                        text = { Text(trace.take(1500), fontSize = 11.sp) },
+                        confirmButton = {
+                            TextButton(onClick = { crashText = null }) { Text("OK") }
                         }
                     )
                 }

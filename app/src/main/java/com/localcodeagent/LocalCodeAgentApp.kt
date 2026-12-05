@@ -14,10 +14,22 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import java.io.File
 
 class LocalCodeAgentApp : Application() {
 
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    override fun onCreate() {
+        super.onCreate()
+        val prevHandler = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
+            runCatching {
+                File(filesDir, "last_crash.txt").writeText(throwable.stackTraceToString())
+            }
+            prevHandler?.uncaughtException(thread, throwable)
+        }
+    }
 
     val database by lazy { LocalDatabase(this) }
     val performanceMonitor by lazy { PerformanceMonitor(this) }

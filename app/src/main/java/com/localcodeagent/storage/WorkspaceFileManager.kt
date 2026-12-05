@@ -158,9 +158,22 @@ class WorkspaceFileManager(
         runCatching {
             val file = resolveSafePath(projectRoot, relativePath)
             require(file.exists() && file.isFile) { "File not found: $relativePath" }
-            val original = file.readText()
-            require(original.contains(target)) { "Target snippet not found in $relativePath" }
-            val updated = original.replaceFirst(target, replacement)
+            val original = file.readText().replace("\r\n", "\n")
+            val cleanReplacement = stripLinePrefixes(replacement.replace("\r\n", "\n"))
+
+            val updated = when {
+                original.contains(target) -> original.replaceFirst(target, cleanReplacement)
+                else -> {
+                    val strippedTarget = stripLinePrefixes(target.replace("\r\n", "\n"))
+                    when {
+                        strippedTarget.isNotEmpty() && original.contains(strippedTarget) ->
+                            original.replaceFirst(strippedTarget, cleanReplacement)
+                        else -> replaceByNormalizedLines(original, strippedTarget, cleanReplacement)
+                            ?: error("Target snippet not found in $relativePath. Use write_file with full content or exact lines without line numbers.")
+                    }
+                }
+            }
+
             writeFileWithSnapshot(
                 projectRoot = projectRoot,
                 relativePath = relativePath,
@@ -168,6 +181,36 @@ class WorkspaceFileManager(
                 description = "AI patch on $relativePath"
             ).getOrThrow()
         }
+    }
+
+    private fun stripLinePrefixes(text: String): String {
+        val lines = text.lines()
+        val hasLineNumbers = lines.count { it.matches(Regex("""^\s*\d+:\s.*""")) } >= (lines.size + 1) / 2
+        if (!hasLineNumbers) return text
+        return lines.joinToString("\n") { it.replaceFirst(Regex("""^\s*\d+:\s?"""), "") }
+    }
+
+    private fun replaceByNormalizedLines(original: String, target: String, replacement: String): String? {
+        val origLines = original.lines()
+        val targetLines = target.lines().map { it.trim() }.filter { it.isNotEmpty() }
+        if (targetLines.isEmpty()) return null
+
+        for (i in 0..origLines.size - targetLines.size) {
+            var matched = true
+            for (j in targetLines.indices) {
+                if (origLines[i + j].trim() != targetLines[j]) {
+                    matched = false
+                    break
+                }
+            }
+            if (matched) {
+                val result = origLines.toMutableList()
+                repeat(targetLines.size) { result.removeAt(i) }
+                result.addAll(i, replacement.lines())
+                return result.joinToString("\n")
+            }
+        }
+        return null
     }
 
     suspend fun searchFiles(

@@ -25,7 +25,7 @@ Available tools:
 2. read_file: {"path": "rel/path", "start_line": 1, "end_line": 120}
 3. search_files: {"query": "text"}
 4. write_file: {"path": "rel/path", "content": "full file text"}
-5. edit_file: {"path": "rel/path", "target": "exact old text", "replacement": "new text"}
+5. edit_file: {"path": "rel/path", "target": "exact old lines (NO line numbers)", "replacement": "new lines"}
 6. run_command: {"command": "shell command"}
 7. git_status: {}
 8. git_diff: {}

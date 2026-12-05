@@ -114,7 +114,7 @@ class AgentEngine(
                             output = "Command denied by user: $cmd"
                         )
                         send(AgentEvent.ToolFinished(denied))
-                        scratchpad.append("\nAssistant: $rawResponse\n<tool_result>${denied.output}</tool_result>\n")
+                        scratchpad.append("\n$rawResponse<|im_end|>\n<|im_start|>user\n<tool_result>${denied.output}</tool_result><|im_end|>\n<|im_start|>assistant\n")
                         continue
                     }
                 }
@@ -136,7 +136,7 @@ class AgentEngine(
             )
             send(AgentEvent.ToolFinished(finalResult))
 
-            scratchpad.append("\nAssistant: $rawResponse\n<tool_result>${finalResult.output}</tool_result>\n")
+            scratchpad.append("\n$rawResponse<|im_end|>\n<|im_start|>user\n<tool_result>${finalResult.output}</tool_result><|im_end|>\n<|im_start|>assistant\n")
         }
 
         val fallback = finalReply.ifBlank { "Reached maximum agent steps ($maxSteps). Review the tool outputs above." }

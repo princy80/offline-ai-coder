@@ -17,7 +17,18 @@ import com.localcodeagent.ui.theme.DevSurface
 import com.localcodeagent.ui.theme.LocalCodeAgentTheme
 
 class MainActivity : ComponentActivity() {
-    private val viewModel: MainViewModel by viewModels()
+
+    private fun showErrorScreen(title: String, trace: String) {
+        val tv = android.widget.TextView(this).apply {
+            text = "$title\n\n$trace"
+            setTextColor(android.graphics.Color.WHITE)
+            setBackgroundColor(android.graphics.Color.BLACK)
+            setPadding(32, 64, 32, 32)
+            textSize = 12f
+        }
+        val sv = android.widget.ScrollView(this).apply { addView(tv) }
+        setContentView(sv)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -25,19 +36,19 @@ class MainActivity : ComponentActivity() {
         if (crashFile.exists()) {
             val trace = crashFile.readText()
             crashFile.delete()
-            val tv = android.widget.TextView(this).apply {
-                text = "Crash Log (screenshot & send to AI):\n\n$trace"
-                setTextColor(android.graphics.Color.WHITE)
-                setBackgroundColor(android.graphics.Color.BLACK)
-                setPadding(32, 64, 32, 32)
-                textSize = 12f
-            }
-            val sv = android.widget.ScrollView(this).apply { addView(tv) }
-            setContentView(sv)
+            showErrorScreen("Crash Log (screenshot & send to AI):", trace)
             return
         }
 
-        setContent {
+        val viewModel = try {
+            androidx.lifecycle.ViewModelProvider(this)[MainViewModel::class.java]
+        } catch (t: Throwable) {
+            showErrorScreen("ViewModel Init Error:", t.stackTraceToString())
+            return
+        }
+
+        try {
+            setContent {
             LocalCodeAgentTheme {
                 val state by viewModel.state.collectAsState()
 
@@ -145,6 +156,9 @@ class MainActivity : ComponentActivity() {
                     )
                 }
             }
+        }
+        } catch (t: Throwable) {
+            showErrorScreen("UI Init Error:", t.stackTraceToString())
         }
     }
 }

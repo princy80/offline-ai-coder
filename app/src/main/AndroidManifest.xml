@@ -3,6 +3,12 @@
 
     <!-- Used ONLY when user explicitly downloads a GGUF model in Model Settings -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Optional: allows forwarding commands (python, node, gcc, etc.) to Termux when installed -->
+    <uses-permission android:name="com.termux.permission.RUN_COMMAND" />
+
+    <queries>
+        <package android:name="com.termux" />
+    </queries>
 
     <application
         android:name=".LocalCodeAgentApp"

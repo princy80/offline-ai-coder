@@ -1,5 +1,6 @@
 package com.localcodeagent.terminal
 
+import android.content.Context
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
@@ -23,7 +24,7 @@ sealed class TerminalLine {
     data class Completed(val result: CommandResult) : TerminalLine()
 }
 
-class TerminalExecutor {
+class TerminalExecutor(private val context: Context? = null) {
 
     private val destructivePatterns = listOf(
         Regex("""\brm\b"""),
@@ -77,17 +78,26 @@ class TerminalExecutor {
         val exitCode = if (finished) process.exitValue() else -1
         val duration = System.currentTimeMillis() - start
 
-        emit(
-            TerminalLine.Completed(
-                CommandResult(
-                    command = command,
-                    exitCode = exitCode,
-                    output = combined.toString().trimEnd(),
-                    durationMs = duration,
-                    timedOut = !finished
-                )
-            )
+        val initialResult = CommandResult(
+            command = command,
+            exitCode = exitCode,
+            output = combined.toString().trimEnd(),
+            durationMs = duration,
+            timedOut = !finished
         )
+
+        // If binary is missing in /system/bin/sh (exit 127), automatically forward to Termux when installed
+        if (exitCode == 127 && context != null && TermuxBridge.isTermuxInstalled(context)) {
+            emit(TerminalLine.Output("[Forwarding to Termux…]"))
+            val termuxRes = TermuxBridge.executeInTermux(context, command, workingDir)
+            if (termuxRes.output.isNotBlank()) {
+                termuxRes.output.lines().forEach { emit(TerminalLine.Output(it)) }
+            }
+            emit(TerminalLine.Completed(termuxRes))
+            return@flow
+        }
+
+        emit(TerminalLine.Completed(initialResult))
     }.flowOn(Dispatchers.IO)
 
     suspend fun execute(

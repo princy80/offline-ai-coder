@@ -105,16 +105,6 @@ class AgentEngine(
             // Security gate for destructive shell commands
             if (toolCall.name == "run_command") {
                 val cmd = toolCall.args.optString("command", "")
-                val firstBin = cmd.trim().split(Regex("""\s+""")).firstOrNull().orEmpty()
-                if (hasModifiedFiles && firstBin in setOf("python", "python3", "python2", "node", "npm", "pytest")) {
-                    val check = terminal.execute("command -v $firstBin", projectRoot ?: File("."))
-                    if (check.exitCode != 0) {
-                        val doneMsg = "Updated the file(s) successfully. (Note: '$firstBin' is not installed on this Android device to execute it.)"
-                        db.appendMessage(conversationId, "assistant", doneMsg)
-                        send(AgentEvent.Completed(doneMsg))
-                        return@channelFlow
-                    }
-                }
                 if (terminal.requiresApproval(cmd)) {
                     val approval = CompletableDeferred<Boolean>()
                     send(AgentEvent.ApprovalRequired(cmd, approval))

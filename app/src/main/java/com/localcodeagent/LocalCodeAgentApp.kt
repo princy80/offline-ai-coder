@@ -44,7 +44,7 @@ class LocalCodeAgentApp : Application() {
     val inferenceEngine by lazy { LlamaBridge() }
     val modelManager by lazy { ModelManager(this, inferenceEngine, performanceMonitor) }
     val fileManager by lazy { WorkspaceFileManager(this, database) }
-    val terminalExecutor by lazy { TerminalExecutor() }
+    val terminalExecutor by lazy { TerminalExecutor(this) }
     val gitManager by lazy { GitManager(terminalExecutor) }
     val agentEngine by lazy {
         AgentEngine(

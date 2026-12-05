@@ -41,6 +41,15 @@ object TermuxBridge {
             )
         }
 
+        if (context.checkSelfPermission("com.termux.permission.RUN_COMMAND") != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            return CommandResult(
+                command = command,
+                exitCode = -1,
+                output = "Termux permission not granted. Allow 'Run commands in Termux environment' in Phone Settings -> Apps -> LocalCodeAgent -> Permissions.",
+                durationMs = System.currentTimeMillis() - start
+            )
+        }
+
         val actionResult = "com.localcodeagent.TERMUX_RESULT_${UUID.randomUUID()}"
         val deferred = CompletableDeferred<CommandResult>()
 
@@ -97,7 +106,12 @@ object TermuxBridge {
                 putExtra("com.termux.RUN_COMMAND_PENDING_INTENT", pendingIntent)
             }
 
-            context.startService(serviceIntent)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                runCatching { context.startForegroundService(serviceIntent) }
+                    .onFailure { context.startService(serviceIntent) }
+            } else {
+                context.startService(serviceIntent)
+            }
 
             return withTimeoutOrNull(timeoutMs) { deferred.await() }
                 ?: CommandResult(

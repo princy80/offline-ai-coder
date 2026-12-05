@@ -64,6 +64,19 @@ class MainActivity : ComponentActivity() {
                     if (uri != null) viewModel.importModelUri(uri)
                 }
 
+                val termuxPermLauncher = rememberLauncherForActivityResult(
+                    contract = ActivityResultContracts.RequestPermission()
+                ) { _ -> }
+
+                LaunchedEffect(Unit) {
+                    val perm = "com.termux.permission.RUN_COMMAND"
+                    if (com.localcodeagent.terminal.TermuxBridge.isTermuxInstalled(this@MainActivity) &&
+                        checkSelfPermission(perm) != android.content.pm.PackageManager.PERMISSION_GRANTED
+                    ) {
+                        termuxPermLauncher.launch(perm)
+                    }
+                }
+
                 Scaffold(
                     bottomBar = {
                         NavigationBar(containerColor = DevSurface) {

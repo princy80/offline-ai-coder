@@ -55,6 +55,7 @@ class AgentEngine(
 
         val scratchpad = StringBuilder()
         var finalReply = ""
+        var missingBinaryCount = 0
 
         for (step in 1..maxSteps) {
             send(AgentEvent.Phase("Planning (step $step/$maxSteps)…"))
@@ -137,6 +138,18 @@ class AgentEngine(
             send(AgentEvent.ToolFinished(finalResult))
 
             scratchpad.append("\n$rawResponse<|im_end|>\n<|im_start|>user\n<tool_result>${finalResult.output}</tool_result><|im_end|>\n<|im_start|>assistant\n")
+
+            if (finalResult.toolName == "run_command" && !finalResult.success &&
+                finalResult.output.contains("not installed on this Android device")
+            ) {
+                missingBinaryCount++
+                if (missingBinaryCount >= 2) {
+                    val doneMsg = "Completed file operations. (Stopped terminal check because that command is not installed on this Android device.)"
+                    db.appendMessage(conversationId, "assistant", doneMsg)
+                    send(AgentEvent.Completed(doneMsg))
+                    return@channelFlow
+                }
+            }
         }
 
         val fallback = finalReply.ifBlank { "Reached maximum agent steps ($maxSteps). Review the tool outputs above." }
@@ -202,10 +215,13 @@ class AgentEngine(
                     ToolExecutionResult("run_command", false, "Empty command")
                 } else {
                     val res = terminal.execute(cmd, projectRoot)
+                    val hint = if (res.exitCode == 127 || res.output.contains("not found", ignoreCase = true)) {
+                        "\n[Note: This tool/binary is not installed on this Android device. Do not retry it; summarize your completed work instead.]"
+                    } else ""
                     ToolExecutionResult(
                         "run_command",
                         res.exitCode == 0,
-                        "Exit ${res.exitCode} (${res.durationMs}ms):\n${res.output}"
+                        "Exit ${res.exitCode} (${res.durationMs}ms):\n${res.output}$hint"
                     )
                 }
             }

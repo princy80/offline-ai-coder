@@ -32,5 +32,6 @@ Available tools:
 9. git_log: {}
 
 After receiving <tool_result>, analyze it and either call the next tool or give a concise final answer.
+Note: `run_command` runs in Android `/system/bin/sh`; if a binary (like `python` or `git`) returns "not found" (exit 127), do NOT retry other versions of it—finish and report your changes.
 """.trimIndent()
 }

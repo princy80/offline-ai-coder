@@ -359,11 +359,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     is AgentEvent.ToolFinished -> {
                         val updatedFiles = if (proj != null) fileManager.indexProject(proj, true) else emptyList()
                         val updatedSnaps = if (proj != null) db.listSnapshots(proj.canonicalPath) else emptyList()
+                        val openPath = _state.value.editorFilePath
+                        val refreshedEditor = if (proj != null && openPath != null && !_state.value.editorDirty) {
+                            runCatching {
+                                val f = fileManager.resolveSafePath(proj, openPath)
+                                if (f.exists() && f.isFile) f.readText() else null
+                            }.getOrNull()
+                        } else null
                         _state.update {
                             it.copy(
                                 messages = db.getMessages(convId),
                                 projectFiles = updatedFiles,
-                                snapshots = updatedSnaps
+                                snapshots = updatedSnaps,
+                                editorContent = refreshedEditor ?: it.editorContent
                             )
                         }
                     }

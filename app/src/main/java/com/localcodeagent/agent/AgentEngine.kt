@@ -56,6 +56,7 @@ class AgentEngine(
         val scratchpad = StringBuilder()
         var finalReply = ""
         var missingBinaryCount = 0
+        var hasModifiedFiles = false
 
         for (step in 1..maxSteps) {
             send(AgentEvent.Phase("Planning (step $step/$maxSteps)…"))
@@ -104,6 +105,16 @@ class AgentEngine(
             // Security gate for destructive shell commands
             if (toolCall.name == "run_command") {
                 val cmd = toolCall.args.optString("command", "")
+                val firstBin = cmd.trim().split(Regex("""\s+""")).firstOrNull().orEmpty()
+                if (hasModifiedFiles && firstBin in setOf("python", "python3", "python2", "node", "npm", "pytest")) {
+                    val check = terminal.execute("command -v $firstBin", projectRoot ?: File("."))
+                    if (check.exitCode != 0) {
+                        val doneMsg = "Updated the file(s) successfully. (Note: '$firstBin' is not installed on this Android device to execute it.)"
+                        db.appendMessage(conversationId, "assistant", doneMsg)
+                        send(AgentEvent.Completed(doneMsg))
+                        return@channelFlow
+                    }
+                }
                 if (terminal.requiresApproval(cmd)) {
                     val approval = CompletableDeferred<Boolean>()
                     send(AgentEvent.ApprovalRequired(cmd, approval))
@@ -139,12 +150,16 @@ class AgentEngine(
 
             scratchpad.append("\n$rawResponse<|im_end|>\n<|im_start|>user\n<tool_result>${finalResult.output}</tool_result><|im_end|>\n<|im_start|>assistant\n")
 
+            if ((finalResult.toolName == "write_file" || finalResult.toolName == "edit_file") && finalResult.success) {
+                hasModifiedFiles = true
+            }
+
             if (finalResult.toolName == "run_command" && !finalResult.success &&
                 finalResult.output.contains("not installed on this Android device")
             ) {
                 missingBinaryCount++
-                if (missingBinaryCount >= 2) {
-                    val doneMsg = "Completed file operations. (Stopped terminal check because that command is not installed on this Android device.)"
+                if (hasModifiedFiles || missingBinaryCount >= 2) {
+                    val doneMsg = "Completed file operations. (Skipped running the script because that runtime is not installed on this Android device.)"
                     db.appendMessage(conversationId, "assistant", doneMsg)
                     send(AgentEvent.Completed(doneMsg))
                     return@channelFlow
